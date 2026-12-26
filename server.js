@@ -7,6 +7,72 @@ const app = express(),
   io = new Server(server);
 app.use(express.static("public"));
 const rooms = new Map();
+const storage = require("./storage"),
+  qr = require("qrcode");
+app.get("/invite.png", async (req, res) => {
+  const { code, url } = req.query;
+  if (typeof url !== "string" || url.length > 600 || !rooms.has(code))
+    return res.sendStatus(400);
+  try {
+    const u = new URL(url);
+    if (
+      !["http:", "https:"].includes(u.protocol) ||
+      u.href !== u.origin + "/?room=" + code ||
+      (u.host !== req.headers.host &&
+        !["localhost", "127.0.0.1", "[::1]"].includes(req.hostname))
+    )
+      return res.sendStatus(400);
+    res.type("png").send(await qr.toBuffer(url, { width: 360, margin: 4 }));
+  } catch {
+    res.sendStatus(400);
+  }
+});
+app.get("/lan", (req, res) => {
+  if (
+    !["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(req.socket.remoteAddress)
+  )
+    return res.json([]);
+  if (process.env.LAN_IP) return res.json([process.env.LAN_IP]);
+  try {
+    res.json(
+      Object.values(require("os").networkInterfaces())
+        .flat()
+        .filter((a) => !a.internal && a.family === "IPv4")
+        .map((a) => a.address),
+    );
+  } catch {
+    res.json([]);
+  }
+});
+setInterval(() => {
+  for (const r of rooms.values()) {
+    if (r.players.some((p) => p.sid)) {
+      if (r.expires - Date.now() < 3600000) storage.save(r);
+      continue;
+    }
+    if (r.expires < Date.now()) rooms.delete(r.code);
+  }
+}, 60000).unref();
+function elect(r) {
+  if (r.players.some((p) => p.id === r.host && p.sid)) {
+    clearTimeout(r.transfer);
+    r.transfer = null;
+    return;
+  }
+  if (r.transfer || !r.players.some((p) => p.sid)) return;
+  r.transfer = setTimeout(
+    () => {
+      r.transfer = null;
+      const next = r.players.find((p) => p.sid);
+      if (!next) return;
+      if (r.settings.mode === "presence")
+        for (const k in r.votes) if (r.votes[k].length) r.votes[k] = [next.id];
+      r.host = next.id;
+      send(r);
+    },
+    Number(process.env.HOST_DELAY_MS) || 15000,
+  ).unref();
+}
 const norm = (s) =>
   String(s || "")
     .trim()
@@ -16,6 +82,8 @@ const norm = (s) =>
     .replace(/\s+/g, " ");
 const token = () => crypto.randomBytes(18).toString("hex");
 function send(r) {
+  storage.save(r);
+  elect(r);
   for (const p of r.players) {
     if (!p.sid) continue;
     io.to(p.sid).emit("state", {
@@ -26,10 +94,16 @@ function send(r) {
         id: x.id,
         name: x.name,
         score: x.score,
+        wins: x.wins || 0,
+        total: x.total || 0,
+        unique: x.unique || 0,
+        games: x.games || 0,
         online: !!x.sid,
         done: x.done,
       })),
       phase: r.phase,
+      games: r.games || 0,
+      highlights: r.highlights || [],
       settings: r.settings,
       round: r.round,
       letter: r.letter,
@@ -103,6 +177,13 @@ function score(r) {
                 (r.players.length - 1) / 2),
         );
       const value = invalid ? 0 : duplicate ? 5 : 10;
+      if (value === 10) {
+        p.unique = (p.unique || 0) + 1;
+        r.highlights = [
+          { word: a, category: r.settings.categories[i], name: p.name },
+          ...(r.highlights || []),
+        ].slice(0, 8);
+      }
       points += value;
       return value;
     });
@@ -111,6 +192,15 @@ function score(r) {
   }
   r.results = results;
   r.phase = r.round >= r.settings.rounds ? "final" : "scores";
+  if (r.phase === "final") {
+    r.games = (r.games || 0) + 1;
+    const top = Math.max(...r.players.map((p) => p.score));
+    for (const p of r.players) {
+      p.total = (p.total || 0) + p.score;
+      p.games = (p.games || 0) + 1;
+      if (p.score === top) p.wins = (p.wins || 0) + 1;
+    }
+  }
   send(r);
 }
 io.on("connection", (s) => {
@@ -191,11 +281,14 @@ io.on("connection", (s) => {
         io.sockets.sockets.get(old.sid)?.disconnect();
       return join(room, old);
     }
+    if (d.secret) return error("Accesso scaduto");
     if (room.phase !== "lobby" || room.players.length >= 20)
       return error("Stanza non disponibile");
     let name = String(d.name || "")
       .trim()
       .slice(0, 30);
+    if (room.players.some((p) => norm(p.name) === norm(name)))
+      return error("Nome già in uso");
     if (!name) return error("Inserisci il nome");
     let player = {
       secret: token(),
@@ -208,14 +301,29 @@ io.on("connection", (s) => {
     room.players.push(player);
     join(room, player);
   });
+  s.on("rematch", () => {
+    if (r?.phase !== "final" || p.id !== r.host) return;
+    Object.assign(r, {
+      phase: "lobby",
+      round: 0,
+      letter: null,
+      used: [],
+      votes: {},
+      results: [],
+    });
+    for (const x of r.players)
+      Object.assign(x, { score: 0, answers: [], done: false });
+    send(r);
+  });
   s.on("start", () => {
     if (
       r &&
       p.id === r.host &&
       ["lobby", "scores"].includes(r.phase) &&
-      r.players.length >= 2
+      r.players.filter((x) => x.sid).length >= 2
     )
       start(r);
+    else error("Servono almeno due giocatori connessi");
   });
   s.on("answer", (d) => {
     if (!d || typeof d !== "object") return;
@@ -226,8 +334,10 @@ io.on("connection", (s) => {
       Number.isInteger(d.i) &&
       d.i >= 0 &&
       d.i < p.answers.length
-    )
+    ) {
       p.answers[d.i] = String(d.value || "").slice(0, 120);
+      storage.save(r, 300);
+    }
   });
   s.on("finish", () => {
     if (r?.phase !== "play" || p.done) return;
@@ -267,7 +377,32 @@ io.on("connection", (s) => {
   });
 });
 module.exports = { server, io };
-if (require.main === module)
+
+async function boot() {
+  for (const r of await storage.load()) {
+    rooms.set(r.code, r);
+    if (r.phase === "play" && r.deadline)
+      r.timer = setTimeout(
+        () => review(r),
+        Math.max(0, r.deadline - Date.now()),
+      );
+  }
   server.listen(process.env.PORT || 3000, "0.0.0.0", () =>
-    console.log("Gioco avviato su http://localhost:" + server.address().port),
+    console.log(
+      "Gioco su http://localhost:" + server.address().port,
+      process.env.MONGODB_URI ? "MongoDB" : "in memoria",
+    ),
   );
+  for (const sig of ["SIGINT", "SIGTERM"])
+    process.once(sig, () =>
+      io.close(async () => {
+        await storage.close();
+        process.exit();
+      }),
+    );
+}
+if (require.main === module)
+  boot().catch(() => {
+    console.error("Avvio fallito. Controlla MongoDB e MONGODB_URI.");
+    process.exit(1);
+  });

@@ -1,17 +1,38 @@
-# Nomi Cose Città!
-MVP multiplayer mobile-first in italiano. Node.js, Express, Socket.IO e frontend JavaScript nativo (senza build Angular).
+# Nomi Cose Città! 2.0
 
-## Avvio
-Installare Node.js 20 o superiore. Nella cartella eseguire `npm ci` e `npm start`. Aprire http://localhost:3000. Per altri dispositivi sulla stessa rete usare l'indirizzo IP del computer e la porta 3000 (consentire nel firewall). Aprire due browser o finestre indipendenti e creare/entrare nella stanza.
+## Prima partita
+Estrai tutto lo ZIP. Installa Node.js 22 o 24 e apri il terminale nella cartella ncc. Esegui in ordine
 
-## Regole
-2–20 giocatori, fino a 30 categorie, 1–20 manche, timer 5–120 secondi dopo la prima consegna. In presenza decide il creatore; online serve la maggioranza stretta degli altri giocatori. Il creatore chiude la revisione. Risposte vuote o con iniziale errata: zero; duplicate valide: cinque; uniche valide: dieci. Non c'è un dizionario automatico. Il codice di sessione è conservato nella scheda del browser.
+    npm ci
+    npm start
 
-## Hosting
-Un unico servizio Node con WebSocket, porta impostabile tramite PORT. Dockerfile incluso. Non pubblicare solo su GitHub Pages. Per produzione aggiungere HTTPS, rate limiting, scadenza stanze, gestione abbandoni e trasferimento host, persistenza e test di carico. Le stanze sono in RAM e si perdono al riavvio. Non usare più repliche senza stato condiviso. Nessun account o database.
+Apri http://localhost:3000 sul computer. Lascia aperto il terminale. Per provare da solo usa una finestra normale e una privata, con due nomi diversi.
 
-## Verifica
+## Telefoni e inviti
+Collega i telefoni allo stesso Wi-Fi del PC. Nella sala di attesa controlla che l’indirizzo indicato accanto al QR sia quello della rete Wi-Fi. Se hai più schede di rete, apri sul PC direttamente l’indirizzo corretto, ad esempio http://192.168.1.25:3000, prima di creare la stanza. In alternativa imposta LAN_IP all'indirizzo del PC. Su Windows lo trovi con ipconfig. Consenti il traffico dell'app sulla rete privata. Un link locale funziona solo sulla stessa rete accessibile. Il pulsante WhatsApp prepara il messaggio e scegli tu a chi inviarlo.
 
-Esegui `npm test` per simulare tre giocatori con entrambe le modalità di controllo. Vedi anche [la guida](Guida_Nomi_Cose_Citta.pdf). Per rientrare dopo una disconnessione mantieni aperta la stessa scheda.
+## Regole e rientro
+Da 2 a 20 partecipanti, fino a 30 categorie, da 1 a 20 manche. Scegli un pacchetto e modifica le righe come vuoi. La prima consegna avvia il conto alla rovescia di 5–120 secondi. Il controllo si apre subito se consegnano tutti. In presenza decide chi guida la stanza. Online serve la maggioranza stretta degli altri partecipanti, inclusi nel conteggio anche gli assenti. Chi guida conferma il risultato. Risposta vuota, iniziale errata o risposta respinta vale zero. Una risposta valida ripetuta vale 5 punti, una unica 10.
 
-`node --check server.js` e `node --check public/app.js` verificano la sintassi. Test manuale: creare stanza con due giocatori, iniziare, inserire risposte, concludere, verificare timer, contestare e calcolare punteggi, proseguire e riconnettersi. 
+Se chiudi la pagina, torna allo stesso indirizzo con lo stesso browser e premi Rientra. Il browser conserva l'accesso all'ultima stanza. Non cancellare i dati del sito. Chi guida perde il comando dopo 15 secondi dalla rilevazione della disconnessione se c’è un altro giocatore collegato. Al rientro ritrovi le risposte ricevute dal server. Il tempo continua a scorrere.
+
+La rivincita riapre la sala con lo stesso gruppo e le stesse regole. La classifica della serata ordina per vittorie e poi punti. A parità di massimo punteggio tutti i primi ottengono una vittoria. Si vedono anche il numero di risposte uniche e le ultime otto in ordine di elaborazione.
+
+## Salvataggio facoltativo con MongoDB
+Senza configurazione le stanze restano in memoria fino al riavvio. Se hai MongoDB attivo, prima di npm start imposta la variabile nel terminale. In PowerShell
+
+    $env:MONGODB_URI="mongodb://127.0.0.1:27017/nomicose"
+
+Su macOS o Linux
+
+    export MONGODB_URI="mongodb://127.0.0.1:27017/nomicose"
+
+Oppure, con Docker Compose, avvia entrambi i servizi dalla cartella ncc con docker compose up --build e fermali con docker compose down. Il volume conserva i dati. In Docker apri direttamente l'indirizzo Wi-Fi del PC per creare gli inviti.
+
+Il server usa la raccolta stanze nel database indicato. Salva nomi, risposte, voti, punteggi e chiavi di rientro. Mantieni privato il database e limita gli accessi. Gli aggiornamenti delle risposte sono raggruppati ogni 300 ms circa. Un arresto improvviso può perdere gli ultimi caratteri. Le stanze inattive scadono dopo circa 24 ore. Se MongoDB è configurato ma irraggiungibile all'avvio, il server si ferma.
+
+## Installazione e hosting
+Per installare sul telefono usa un indirizzo HTTPS valido. Su Android cerca Installa sul telefono o il menu del browser. Su iPhone apri in Safari e usa Condividi e Aggiungi alla schermata Home. Serve il server attivo per giocare. Per giocare da reti diverse serve un host raggiungibile, con una sola istanza Node, WebSocket, HTTPS e inoltro dell'header Host originale. Prima di aprire al pubblico aggiungi limiti alle richieste e verifica il carico.
+
+## Test
+Esegui npm test. Per includere il riavvio con MongoDB imposta TEST_MONGODB_URI su un database di prova separato e lascia libera la porta 31995.

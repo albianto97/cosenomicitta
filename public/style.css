@@ -167,3 +167,37 @@ input {
   padding: 12px;
   pointer-events: none;
 }
+.invite {
+  display: flex;
+  gap: 18px;
+  align-items: center;
+  justify-content: space-evenly;
+  flex-wrap: wrap;
+}
+.invite img {
+  border-radius: 15px;
+}
+.invite a {
+  display: block;
+  background: #9cf4cf;
+  border-radius: 12px;
+  padding: 14px;
+  color: #152e29;
+  font-weight: bold;
+  text-decoration: none;
+  text-align: center;
+}
+summary {
+  cursor: pointer;
+  color: #ddd6ff;
+  padding: 18px 0;
+}
+#code {
+  text-transform: uppercase;
+  letter-spacing: 0.2em;
+}
+@media (display-mode: standalone) {
+  #help {
+    display: none;
+  }
+}

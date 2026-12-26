@@ -3,6 +3,9 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="theme-color" content="#282044" />
+    <link rel="apple-touch-icon" href="/icon-192.png" />
     <title>Nomi Cose Città!</title>
     <link rel="stylesheet" href="style.css" />
   </head>
@@ -14,11 +17,13 @@
       </header>
       <div id="notice" role="alert"></div>
       <section id="home">
+        <button id="resume" hidden></button>
         <label
           >Il tuo nome<input id="name" maxlength="30" autocomplete="nickname"
         /></label>
         <div class="panel">
           <h2>Crea una stanza</h2>
+          <label>Pacchetto di categorie<select id="pack"></select></label>
           <label
             >Categorie (una per riga, massimo 30)<textarea
               id="categories"
@@ -46,7 +51,7 @@ Mestieri</textarea></label
           ><label
             >Modalità<select id="mode">
               <option value="online">Online · voto a maggioranza</option>
-              <option value="presence">In presenza · decide il creatore</option>
+              <option value="presence">In presenza · decide chi guida</option>
             </select></label
           ><button id="create">Crea stanza</button>
         </div>
@@ -60,6 +65,15 @@ Mestieri</textarea></label
         </div>
       </section>
       <section id="game" hidden></section>
+      <button id="install" hidden>Installa sul telefono</button>
+      <details id="help">
+        <summary>Aggiungi alla schermata Home</summary>
+        <p id="instructions">
+          Su Android apri il menu del browser e scegli Installa app o Aggiungi
+          alla schermata Home. Su iPhone usa Condividi in Safari e poi Aggiungi
+          alla schermata Home. Per giocare serve la connessione al server.
+        </p>
+      </details>
     </main>
     <script src="/socket.io/socket.io.js"></script>
     <script src="app.js"></script>
