@@ -2,9 +2,25 @@ const express = require("express"),
   http = require("http"),
   { Server } = require("socket.io"),
   crypto = require("crypto");
+const origin = require("./origin");
+const frontend = process.env.FRONTEND_URL
+  ? origin(process.env.FRONTEND_URL)
+  : null;
 const app = express(),
   server = http.createServer(app),
-  io = new Server(server);
+  io = new Server(server, {
+    cors: { origin: frontend || false, methods: ["GET", "POST"] },
+    allowRequest(req, cb) {
+      const source = req.headers.origin;
+      const allowed =
+        !source ||
+        source === frontend ||
+        source === "https://" + req.headers.host ||
+        (!process.env.RENDER && source === "http://" + req.headers.host);
+      cb(null, allowed);
+    },
+  });
+app.get("/healthz", (req, res) => res.status(200).json({ ok: true }));
 app.use(express.static("public"));
 const rooms = new Map();
 const storage = require("./storage"),
@@ -18,7 +34,8 @@ app.get("/invite.png", async (req, res) => {
     if (
       !["http:", "https:"].includes(u.protocol) ||
       u.href !== u.origin + "/?room=" + code ||
-      (u.host !== req.headers.host &&
+      (u.origin !== frontend &&
+        u.host !== req.headers.host &&
         !["localhost", "127.0.0.1", "[::1]"].includes(req.hostname))
     )
       return res.sendStatus(400);
@@ -28,6 +45,7 @@ app.get("/invite.png", async (req, res) => {
   }
 });
 app.get("/lan", (req, res) => {
+  if (process.env.RENDER) return res.json([]);
   if (
     !["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(req.socket.remoteAddress)
   )

@@ -1,4 +1,4 @@
-const cacheName = "ncc-v4-1";
+const cacheName = "ncc-v4-1-cloud";
 self.addEventListener("install", (event) =>
   event.waitUntil(
     caches

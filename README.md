@@ -1,4 +1,5 @@
 # Nomi Cose Città! 3.0
+Per pubblicare il gioco segui [PUBBLICAZIONE.md](PUBBLICAZIONE.md).
 
 ## Prima partita
 Estrai tutto lo ZIP. Installa Node.js 22 o 24 e apri il terminale nella cartella ncc. Esegui in ordine

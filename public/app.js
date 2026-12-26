@@ -1,5 +1,5 @@
 const $ = (id) => document.getElementById(id),
-  socket = io();
+  socket = io(window.NCC_SERVER || location.origin);
 let state,
   offset = 0,
   previous = "",
@@ -298,7 +298,22 @@ const esc = (s) =>
 socket.on("disconnect", () => {
   $("notice").textContent = "Connessione interrotta. Lascia aperta la scheda.";
 });
+const connecting =
+  "Connessione al server di gioco… Il primo avvio può richiedere circa un minuto.";
+function connectionStatus() {
+  $("connection").hidden = socket.connected;
+  $("connection").textContent = connecting;
+  $("join").disabled = !socket.connected;
+  $("resume").disabled = !socket.connected;
+  validateTimers();
+}
+connectionStatus();
+socket.on("connect_error", connectionStatus);
+socket.on("disconnect", connectionStatus);
 socket.on("connect", () => {
+  connectionStatus();
+  if (!state && $("notice").textContent.startsWith("Connessione interrotta"))
+    $("notice").textContent = "";
   if (session && autoResume) socket.emit("join", session);
 });
 socket.on("session", (d) => {
@@ -341,7 +356,7 @@ function validateTimers() {
   $("timing").textContent =
     error || "La prima conclusione può solo ridurre il tempo rimasto.";
   $("timing").classList.toggle("error", !!error);
-  $("create").disabled = !!error;
+  $("create").disabled = !!error || !socket.connected;
   return !error;
 }
 $("limit").oninput = $("seconds").oninput = validateTimers;
@@ -647,7 +662,10 @@ async function invite(code) {
   const img = $("qr"),
     url = new URL("/", location.origin);
   url.searchParams.set("room", code);
-  if (["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)) {
+  if (
+    !window.NCC_SERVER &&
+    ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)
+  ) {
     const ips = await fetch("/lan")
       .then((r) => r.json())
       .catch(() => []);
@@ -661,7 +679,10 @@ async function invite(code) {
       return;
     }
   }
-  img.src = "/invite.png?" + new URLSearchParams({ code, url: url.href });
+  img.src =
+    window.NCC_SERVER +
+    "/invite.png?" +
+    new URLSearchParams({ code, url: url.href });
   $("wa").href =
     "https://wa.me/?text=" +
     encodeURIComponent(
