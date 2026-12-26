@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Nomi Cose Città!</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <small>IL GIOCO DELLE PAROLE</small>
+        <h1>Nomi<span> Cose</span> Città!</h1>
+      </header>
+      <div id="notice" role="alert"></div>
+      <section id="home">
+        <label
+          >Il tuo nome<input id="name" maxlength="30" autocomplete="nickname"
+        /></label>
+        <div class="panel">
+          <h2>Crea una stanza</h2>
+          <label
+            >Categorie (una per riga, massimo 30)<textarea
+              id="categories"
+              rows="6"
+            >
+Nomi
+Cose
+Città
+Animali
+Mestieri</textarea></label
+          ><label
+            >Secondi dopo il primo arrivo<input
+              id="seconds"
+              type="number"
+              min="5"
+              max="120"
+              value="20" /></label
+          ><label
+            >Manche<input
+              id="rounds"
+              type="number"
+              min="1"
+              max="20"
+              value="5" /></label
+          ><label
+            >Modalità<select id="mode">
+              <option value="online">Online · voto a maggioranza</option>
+              <option value="presence">In presenza · decide il creatore</option>
+            </select></label
+          ><button id="create">Crea stanza</button>
+        </div>
+        <div class="panel">
+          <h2>Entra con un codice</h2>
+          <input id="code" placeholder="CODICE" maxlength="6" /><button
+            id="join"
+          >
+            Entra
+          </button>
+        </div>
+      </section>
+      <section id="game" hidden></section>
+    </main>
+    <script src="/socket.io/socket.io.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>
