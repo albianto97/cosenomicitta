@@ -572,3 +572,108 @@ progress {
     transition: none !important;
   }
 }
+#setup small {
+  color: var(--muted);
+}
+#setup details,
+#members:not(:empty) {
+  border-top: 1px solid var(--line);
+  margin: 12px 0;
+}
+#members:empty {
+  display: none;
+}
+.check,
+#rules label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 15px;
+}
+.check {
+  margin: 22px 0;
+}
+.check input {
+  width: 22px;
+  height: 22px;
+  accent-color: #8350df;
+  margin: 0;
+  flex-shrink: 0;
+}
+#rules input {
+  margin: 0 0 0 auto;
+  width: 80px;
+  text-align: center;
+  padding: 10px;
+}
+#letters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(41px, 1fr));
+  gap: 5px;
+  margin: 12px auto;
+}
+#letters button,
+.quick button,
+.member button {
+  min-height: 42px;
+  width: auto;
+  padding: 7px;
+  margin: 0;
+  font-size: 14px;
+  background: var(--well);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 11px;
+}
+#letters [aria-pressed="true"] {
+  color: #211940;
+  background: #88ebd5;
+}
+.quick,
+.member > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: center;
+}
+.member > div {
+  flex-shrink: 0;
+  max-width: 48%;
+}
+.member [data-kick] {
+  color: #ffb5ce;
+}
+.light .member [data-kick] {
+  color: #a41640;
+}
+.teamtable {
+  display: flex;
+  gap: 10px;
+  margin: 20px auto;
+}
+.teamtable div {
+  flex: 1;
+  background: #88ebd5;
+  color: #181635;
+  padding: 14px;
+  border-radius: 16px;
+}
+.teamtable .team1 {
+  background: #ccb0ff;
+}
+.teamtable strong {
+  display: block;
+  font-size: 24px;
+}
+#game p {
+  overflow-wrap: anywhere;
+}
+#game small.team0 {
+  color: var(--mint);
+}
+#game small.team1 {
+  color: #ddbcff;
+}
+.light #game small.team1 {
+  color: #682c99;
+}

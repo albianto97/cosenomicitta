@@ -12,7 +12,7 @@ Apri http://localhost:3000 sul computer. Lascia aperto il terminale. Per provare
 Collega i telefoni allo stesso Wi-Fi del PC. Nella sala di attesa controlla che l’indirizzo indicato accanto al QR sia quello della rete Wi-Fi. Se hai più schede di rete, apri sul PC direttamente l’indirizzo corretto, ad esempio http://192.168.1.25:3000, prima di creare la stanza. In alternativa imposta LAN_IP all'indirizzo del PC. Su Windows lo trovi con ipconfig. Consenti il traffico dell'app sulla rete privata. Un link locale funziona solo sulla stessa rete accessibile. Il pulsante WhatsApp prepara il messaggio e scegli tu a chi inviarlo.
 
 ## Regole e rientro
-Da 2 a 20 partecipanti, fino a 30 categorie, da 1 a 20 manche. Scegli un pacchetto e modifica le righe come vuoi. La prima consegna avvia il conto alla rovescia di 5–120 secondi. Il controllo si apre subito se consegnano tutti. In presenza decide chi guida la stanza. Online serve la maggioranza stretta degli altri partecipanti, inclusi nel conteggio anche gli assenti. Chi guida conferma il risultato. Risposta vuota, iniziale errata o risposta respinta vale zero. Una risposta valida ripetuta vale 5 punti, una unica 10.
+Da 2 a 20 partecipanti, fino a 30 categorie, da 1 a 20 manche. Scegli un pacchetto e modifica le righe come vuoi. La prima consegna avvia il conto alla rovescia di 5–120 secondi. Il controllo si apre subito se consegnano tutti. In presenza decide chi guida la stanza. Online serve la maggioranza stretta degli altri partecipanti, inclusi nel conteggio anche gli assenti. Chi guida conferma il risultato. Con i valori predefiniti una risposta vuota, iniziale errata o risposta respinta vale zero. Una risposta valida ripetuta vale 5 punti, una unica 10.
 
 Se chiudi la pagina, torna allo stesso indirizzo con lo stesso browser e premi Rientra. Il browser conserva l'accesso all'ultima stanza. Non cancellare i dati del sito. Chi guida perde il comando dopo 15 secondi dalla rilevazione della disconnessione se c’è un altro giocatore collegato. Al rientro ritrovi le risposte ricevute dal server. Il tempo continua a scorrere.
 
@@ -52,10 +52,20 @@ python test_mobile.py
 
 Il test confronta la digitazione normale con il caso in cui il browser mostra la parola ma non emette l'evento input. Controlla la classifica e il dettaglio punti su entrambi gli schermi.
 
-## Comandi della versione 3.0
+## Comandi di gioco
 
 Inserisci il nome e scegli Crea partita o Entra in partita. Sole e luna cambiano il tema. Il pulsante Suoni attiva o disattiva insieme i segnali acustici e la vibrazione, disponibile solo sui dispositivi compatibili.
 
 Il server rivela la lettera dopo tre secondi. Prima della prima consegna puoi votare Cambia lettera oppure ritirare il voto. Se vota a favore più della metà dei partecipanti, si cancellano le risposte della manche e si estrae un’altra lettera. È possibile un solo cambio per manche. La barra misura i campi compilati. La validità delle parole viene verificata in seguito.
 
 La classifica riporta i punti della manche e il totale. Apri Dettaglio punti per vedere il motivo di ciascun punteggio. Il podio include i pari merito. Chi guida può proporre una rivincita nella stessa stanza.
+
+## Regole personalizzate della versione 4.0
+
+- **Lettere.** Scegli le italiane, tutte e 26 oppure una selezione personalizzata. L’estrazione evita le ripetizioni fino a esaurimento. Con una sola lettera il cambio è disabilitato.
+- **Punteggi.** Ogni valore è modificabile tra 0 e 100. Il profilo classico assegna 10/10/5/0. Il profilo bonus assegna 20 quando solo un partecipante dà una risposta valida nella categoria, 10 se la parola è unica fra più risposte valide, 5 a ciascuno se è condivisa e 0 per risposta vuota, esclusa o con iniziale sbagliata. Si confrontano le parole nella stessa categoria, ignorando maiuscole, accenti e spazi superflui. Torino, torino e TORINO sono equivalenti anche tra compagni.
+- **Tempo.** Imposta 0 per giocare senza scadenza iniziale o da 5 a 3600 secondi. Il tempo parte alla rivelazione della lettera. La prima consegna lascia il minore tra i secondi configurati per la chiusura e il tempo residuo. Se cambia la lettera il tempo riparte.
+- **Squadre.** L’app assegna automaticamente i nuovi giocatori alla squadra meno numerosa. In sala chi guida usa Sposta per cambiare le formazioni. Serve un partecipante connesso per squadra per iniziare ogni manche. Tutti compilano una scheda e votano individualmente. Menta e Viola sommano i punti dei propri membri. Le manche già confermate restano conteggiate anche in caso di espulsione. I membri della squadra vincitrice ricevono una vittoria nella classifica della serata.
+- **Ingressi.** Se abilitati, i nuovi giocatori attendono la prossima manche con zero punti. Non partecipano ai voti della manche in corso. L’ultima manche chiude gli ingressi. I giocatori già iscritti possono riconnettersi.
+- **Espulsione.** Chi guida sceglie Espelli nella sala oppure nel menu Giocatori durante la partita e conferma. La sessione termina e quel nome resta escluso dalla stanza. Senza account una persona può registrarsi con un altro nome.
+- **Test.** Esegui `node --test options.test.js` per verificare Torino/torino, bonus, punteggi per squadra, ingresso, espulsione e timer massimo.

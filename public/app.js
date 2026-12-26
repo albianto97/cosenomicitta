@@ -107,20 +107,110 @@ function progress() {
   $("total").textContent = count + " / " + state.settings.categories.length;
   const skip = $("skip");
   if (skip) {
-    skip.hidden = !!state.deadline || !!state.skipped;
+    skip.hidden =
+      !!state.first || !!state.skipped || state.settings.letters.length < 2;
     skip.textContent =
       (state.skips.includes(state.me) ? "Ritira voto" : "Cambia lettera") +
       " · " +
       state.skips.length +
       "/" +
-      (Math.floor(state.players.length / 2) + 1);
+      (Math.floor(state.players.filter((p) => !p.waiting).length / 2) + 1);
   }
-  $("alert").textContent = state.deadline
-    ? state.players.find((p) => p.id === state.me).done
-      ? "Consegnato! Attendi gli altri."
-      : state.first + " ha finito!"
-    : "";
+  if (state.players.find((p) => p.id === state.me).done)
+    $("alert").textContent = "Consegnato! Attendi gli altri.";
 }
+
+const italian = "ABCDEFGHILMNOPQRSTUVZ",
+  alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+function choose(pool) {
+  $("letters").innerHTML = [...alphabet]
+    .map((x) => `<button aria-pressed="${pool.includes(x)}">${x}</button>`)
+    .join("");
+  selected();
+}
+function selected() {
+  const letters = [...document.querySelectorAll("#letters [aria-pressed=true]")]
+    .map((b) => b.textContent)
+    .join("");
+  $("selected").textContent = letters.length + " su 26";
+  return letters;
+}
+$("letters").onclick = (e) => {
+  if (e.target.tagName === "BUTTON") {
+    e.target.setAttribute(
+      "aria-pressed",
+      String(e.target.getAttribute("aria-pressed") !== "true"),
+    );
+    selected();
+  }
+};
+$("italian").onclick = () => choose(italian);
+$("all").onclick = () => choose(alphabet);
+$("none").onclick = () => choose("");
+choose(italian);
+const labels = {
+  solo: "Unica valida nella categoria",
+  unique: "Diversa dalle altre valide",
+  shared: "Condivisa",
+  invalid: "Non valida o vuota",
+};
+function values() {
+  const points = Object.fromEntries(
+    Object.keys(labels).map((k) => [k, Number($(k).value)]),
+  );
+  $("values").textContent = Object.values(points).join(" / ");
+  return points;
+}
+function preset(numbers) {
+  $("rules").innerHTML = Object.entries(labels)
+    .map(
+      ([k, label], i) =>
+        `<label>${label}<input type="number" min="0" max="100" id="${k}" value="${numbers[i]}"></label>`,
+    )
+    .join("");
+  values();
+}
+$("rules").oninput = values;
+$("classic").onclick = () => preset([10, 10, 5, 0]);
+$("bonus").onclick = () => preset([20, 10, 5, 0]);
+$("classic").onclick();
+const teamNames = ["Menta", "Viola"];
+function group(p) {
+  return p.team == null
+    ? ""
+    : `<small class="team${p.team}"> · ${teamNames[p.team]}</small>`;
+}
+function teams(s) {
+  return teamNames.map((name, i) => ({
+    name,
+    id: i ? "a721e" : "b0121",
+    score: s.teamScores[i],
+  }));
+}
+function roster(s) {
+  const host = s.host === s.me;
+  return s.players
+    .map(
+      (p) =>
+        `<div class="row member"><b>${avatar(p)}${esc(p.name)}${group(p)}<small>${p.waiting ? " · In attesa" : p.online ? "" : " · Offline"}</small></b><div>${host && s.settings.teams && s.phase === "lobby" ? `<button data-team="${p.id}">Sposta</button>` : ""}${host && p.id !== s.me ? `<button data-kick="${p.id}">Espelli</button>` : ""}</div></div>`,
+    )
+    .join("");
+}
+function manage(s) {
+  if (s.phase === "final" || s.phase === "lobby" || s.phase === "draw") return;
+  $("members").innerHTML =
+    `<summary>Giocatori · ${s.players.length} · Stanza ${esc(s.code)}</summary>` +
+    roster(s);
+}
+socket.on("removed", () => {
+  try {
+    sessionStorage.removeItem("room");
+    localStorage.removeItem("ncc");
+  } catch {}
+  location.replace("/?removed=1");
+});
+if (location.search === "?removed=1")
+  $("notice").textContent = "Sei stato escluso dalla stanza.";
 
 const invited = new URLSearchParams(location.search).get("room")?.toUpperCase();
 if (invited && /^[A-F0-9]{6}$/.test(invited)) {
@@ -206,10 +296,18 @@ socket.on("notice", (m) => {
     previous = "";
   }
   $("notice").textContent = m;
+  setTimeout(() => {
+    if ($("notice").textContent === m) $("notice").textContent = "";
+  }, 4000);
 });
 $("create").onclick = () =>
   socket.emit("create", {
     name: $("name").value,
+    letters: selected(),
+    points: values(),
+    teams: $("teams").value === "yes",
+    late: $("late").checked,
+    limit: $("limit").value,
     categories: $("categories").value.split("\n"),
     seconds: $("seconds").value,
     rounds: $("rounds").value,
@@ -225,9 +323,10 @@ function tick() {
     const second = Math.ceil(ms / 1000);
     $("count").textContent = second || "Via!";
     if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
-      $("roll").textContent = "ABCDEFGHILMNOPQRSTUVZ"[
-        Math.floor(ms / 120) % 21
-      ];
+      $("roll").textContent =
+        state.settings.letters[
+          Math.floor(ms / 120) % state.settings.letters.length
+        ];
     if (lastBeat !== second) {
       lastBeat = second;
       pulse(440);
@@ -242,7 +341,10 @@ function tick() {
         Math.min(
           1,
           (state.deadline - Date.now() - offset) /
-            (1000 * state.settings.seconds),
+            (1000 *
+              (state.first
+                ? state.settings.seconds
+                : state.settings.limit || 1)),
         ),
       ) *
         360 +
@@ -253,6 +355,14 @@ function tick() {
     if (left > 0 && left <= 5 && lastBeat !== left) {
       lastBeat = left;
       pulse(780, 0.1, true);
+    }
+    if (state.first && !state.players.find((p) => p.id === state.me).done) {
+      const msg =
+        state.first +
+        " ha terminato! Hai ancora " +
+        Math.max(0, left) +
+        (left === 1 ? " secondo" : " secondi");
+      if ($("alert").textContent !== msg) $("alert").textContent = msg;
     }
     t.textContent = state.deadline
       ? Math.max(0, Math.ceil((state.deadline - Date.now() - offset) / 1000)) +
@@ -278,7 +388,7 @@ socket.on("state", (s) => {
       celebrate();
       pulse(1080, 0.4);
     }
-  } else if (s.phase === "play" && s.deadline && !$("alert")?.textContent)
+  } else if (s.phase === "play" && s.first && !$("alert")?.textContent)
     pulse(550, 0.28, true);
   let html = `<div class="row"><b>Stanza ${esc(s.code)}</b><button class="secondary" data-action="copy" style="width:auto;margin:0">Copia codice</button></div>`;
   html +=
@@ -289,7 +399,14 @@ socket.on("state", (s) => {
     html +=
       '<div class="panel invite"><div><h2>Invita gli amici</h2><p id="hint">Scansiona il QR per entrare</p><a id="wa" target="_blank" rel="noopener noreferrer">Invita su WhatsApp</a><button class="secondary" id="link">Copia link</button></div><img id="qr" alt="QR per entrare nella stanza" width="160" height="160"></div>';
 
-    html += `<div class="panel"><h2>In attesa di giocatori</h2>${s.players.map((p) => `<div class="row"><b>${avatar(p)}${esc(p.name)}</b> ${p.online ? "🟢" : "⚪"}</div>`).join("")}<p>${s.settings.categories.length} categorie · ${s.settings.rounds} manche · ${s.settings.seconds} secondi</p>${host ? button("Inizia partita", "start") : "Attendi chi guida la stanza"}</div>`;
+    html += `<div class="panel"><h2>In attesa di giocatori</h2>${roster(s)}<p>${s.settings.limit ? s.settings.limit + " s per manche" : "Nessun limite iniziale"} · ${esc(s.settings.letters)}<br>Punti · ${Object.values(s.settings.points).join(" / ")}</p><p>${s.settings.categories.length} categorie · ${s.settings.rounds} manche · ${s.settings.seconds} secondi</p>${host ? button("Inizia partita", "start") : "Attendi chi guida la stanza"}</div>`;
+  } else if (
+    me.waiting &&
+    (s.phase === "draw" ||
+      s.phase === "play" ||
+      (s.phase === "review" && !host))
+  ) {
+    html += `<div class="panel"><h2>Sei nella stanza!</h2><p>Giocherai dalla manche ${s.round + 1}. Tieni aperta questa pagina.</p>${group(me)}</div>`;
   } else if (s.phase === "draw") {
     html = `<section id="draw"><b>Manche ${s.round} · ${s.skipped ? "Nuova lettera" : "Estrazione"}</b><div id="roll" aria-hidden="true">?</div><h2 id="count" aria-live="polite"></h2></section>`;
   } else if (s.phase === "play") {
@@ -299,6 +416,7 @@ socket.on("state", (s) => {
       document
         .querySelectorAll("#fields input")
         .forEach((x) => (x.disabled = me.done));
+      manage(s);
       progress();
       tick();
       return;
@@ -313,7 +431,7 @@ socket.on("state", (s) => {
       "</p>";
     for (let i = 0; i < s.settings.categories.length; i++) {
       html += `<div class="panel"><h3>${esc(s.settings.categories[i])}</h3>`;
-      for (const p of s.players) {
+      for (const p of s.players.filter((p) => !p.waiting)) {
         let v = s.votes[p.id + ":" + i] || {};
         let can = s.settings.mode === "presence" ? host : p.id !== s.me;
         html += `<div class="row"><div>${esc(p.name)}<br><b>${esc(s.answers[p.id]?.[i] || "—")}</b></div>${can ? `<button style="width:auto" class="${v.mine ? "flag" : "vote"}" data-vote="${p.id}:${i}">${v.mine ? "Annulla" : "Segnala"} (${v.count || 0})</button>` : ""}</div>`;
@@ -324,14 +442,22 @@ socket.on("state", (s) => {
       ? button("Conferma punteggi", "score")
       : "Attendi la conferma di chi guida";
   } else {
-    if (s.phase === "final") html += podium(s);
+    if (s.phase === "final")
+      html += podium(s.settings.teams ? { players: teams(s) } : s);
+    if (s.settings.teams)
+      html += `<section class="teamtable">${teams(s)
+        .map(
+          (t, i) =>
+            `<div class="team${i}">${t.name}<strong>${t.score} pt</strong></div>`,
+        )
+        .join("")}</section>`;
     html += `<div class="panel"><h2>${s.phase === "final" ? "🏆 Classifica finale" : "Classifica parziale"}</h2>${[
-      ...s.players,
+      ...s.players.filter((p) => !p.waiting),
     ]
       .sort((a, b) => b.score - a.score)
       .map(
         (p, i, ranking) =>
-          `<div class="row"><b>${ranking.findIndex((x) => x.score === p.score) + 1}. ${avatar(p)}${esc(p.name)}</b><span>${p.score} pt (+${s.results.find((x) => x.id === p.id)?.points || 0})</span></div>`,
+          `<div class="row"><b>${ranking.findIndex((x) => x.score === p.score) + 1}. ${avatar(p)}${esc(p.name)}${group(p)}</b><span>${p.score} pt (+${s.results.find((x) => x.id === p.id)?.points || 0})</span></div>`,
       )
       .join("")}</div>`;
     html += `<details class="panel"><summary>Dettaglio punti · Lettera ${esc(s.letter)}</summary>`;
@@ -389,7 +515,8 @@ socket.on("state", (s) => {
         '<button class="secondary" data-action="leave">Torna alla home</button>';
     }
   }
-  $("game").innerHTML = html;
+  $("game").innerHTML = html + '<details id="members"></details>';
+  manage(s);
   progress();
   if (
     previous !== key &&
@@ -426,6 +553,13 @@ $("game").addEventListener("keydown", (e) => {
 $("game").addEventListener("click", (e) => {
   let b = e.target.closest("button");
   if (!b) return;
+  if (b.dataset.team) return socket.emit("team", b.dataset.team);
+  if (b.dataset.kick) {
+    const player = state.players.find((p) => p.id === b.dataset.kick);
+    if (player && confirm("Espellere " + player.name + " dalla stanza?"))
+      socket.emit("kick", player.id);
+    return;
+  }
   if (b.dataset.vote) {
     let [id, i] = b.dataset.vote.split(":");
     socket.emit("vote", { id, i: Number(i) });

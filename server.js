@@ -81,6 +81,21 @@ const norm = (s) =>
     .toUpperCase()
     .replace(/\s+/g, " ");
 const token = () => crypto.randomBytes(18).toString("hex");
+const alphabet = "ABCDEFGHILMNOPQRSTUVZ";
+const defaults = { solo: 10, unique: 10, shared: 5, invalid: 0 };
+const active = (r) => r.players.filter((p) => !p.waiting);
+function teamFor(r) {
+  if (!r.settings.teams) return null;
+  return r.players.filter((x) => x.team === 0).length <=
+    r.players.filter((x) => x.team === 1).length
+    ? 0
+    : 1;
+}
+function until(r, deadline) {
+  clearTimeout(r.timer);
+  r.deadline = deadline;
+  r.timer = setTimeout(() => review(r), Math.max(0, deadline - Date.now()));
+}
 function send(r) {
   storage.save(r);
   elect(r);
@@ -90,9 +105,12 @@ function send(r) {
       code: r.code,
       host: r.host,
       me: p.id,
+      teamScores: r.teamScores || [0, 0],
       players: r.players.map((x) => ({
         id: x.id,
         name: x.name,
+        team: x.team,
+        waiting: !!x.waiting,
         score: x.score,
         wins: x.wins || 0,
         total: x.total || 0,
@@ -138,7 +156,11 @@ function review(r) {
   send(r);
 }
 function start(r, skip = false) {
-  if (!skip) r.round++;
+  if (!skip) {
+    r.round++;
+    for (const p of r.players) p.waiting = false;
+  }
+  r.deadline = 0;
   Object.assign(r, {
     first: null,
     skips: [],
@@ -163,11 +185,13 @@ function reveal(r) {
   r.votes = {};
   r.results = [];
   r.deadline = 0;
+  if (r.settings.limit) until(r, Date.now() + 1000 * r.settings.limit);
+  const pool = [...(r.settings.letters || alphabet)];
   const last = r.used.at(-1);
-  let letters = [..."ABCDEFGHILMNOPQRSTUVZ"].filter((x) => !r.used.includes(x));
+  let letters = pool.filter((x) => !r.used.includes(x));
   if (!letters.length) {
     r.used = [];
-    letters = [..."ABCDEFGHILMNOPQRSTUVZ"].filter((x) => x !== last);
+    letters = pool.filter((x) => pool.length === 1 || x !== last);
   }
   r.letter = letters[crypto.randomInt(letters.length)];
   r.used.push(r.letter);
@@ -178,31 +202,39 @@ function reveal(r) {
   send(r);
 }
 function score(r) {
-  const results = [];
-  for (const p of r.players) {
+  const results = [],
+    players = active(r),
+    rules = r.settings.points || defaults;
+  const valid = players.map((p) =>
+    p.answers.map((a, i) => {
+      const word = norm(a),
+        votes = r.votes[p.id + ":" + i] || [];
+      return word.startsWith(r.letter) &&
+        !(r.settings.mode === "presence"
+          ? votes.includes(r.host)
+          : votes.length > (players.length - 1) / 2)
+        ? word
+        : null;
+    }),
+  );
+  const counts = r.settings.categories.map((_, i) =>
+    valid.map((row) => row[i]).filter(Boolean),
+  );
+  for (const p of players) {
     let points = 0;
     const reasons = [];
     const cells = p.answers.map((a, i) => {
       const n = norm(a),
-        v = r.votes[p.id + ":" + i] || [];
-      const invalid =
-        !n ||
-        !n.startsWith(r.letter) ||
-        (r.settings.mode === "presence"
-          ? v.includes(r.host)
-          : v.length > (r.players.length - 1) / 2);
-      const duplicate =
-        !invalid &&
-        r.players.some(
-          (q) =>
-            q !== p &&
-            norm(q.answers[i]) === n &&
-            !(r.settings.mode === "presence"
-              ? (r.votes[q.id + ":" + i] || []).includes(r.host)
-              : (r.votes[q.id + ":" + i] || []).length >
-                (r.players.length - 1) / 2),
-        );
-      const value = invalid ? 0 : duplicate ? 5 : 10;
+        invalid = !valid[players.indexOf(p)][i];
+      const duplicate = !invalid && counts[i].filter((w) => w === n).length > 1;
+      const solo = !invalid && counts[i].length === 1;
+      const value = invalid
+        ? rules.invalid
+        : duplicate
+          ? rules.shared
+          : solo
+            ? rules.solo
+            : rules.unique;
       reasons.push(
         !n
           ? "Nessuna risposta ricevuta"
@@ -212,9 +244,11 @@ function score(r) {
               ? "Esclusa in votazione"
               : duplicate
                 ? "Condivisa"
-                : "Unica",
+                : solo && rules.solo !== rules.unique
+                  ? "Unica valida nella categoria"
+                  : "Unica",
       );
-      if (value === 10) {
+      if (!invalid && !duplicate) {
         p.unique = (p.unique || 0) + 1;
         r.highlights = [
           { word: a, category: r.settings.categories[i], name: p.name },
@@ -225,6 +259,7 @@ function score(r) {
       return value;
     });
     p.score += points;
+    if (r.settings.teams) r.teamScores[p.team] += points;
     results.push({
       id: p.id,
       name: p.name,
@@ -238,11 +273,16 @@ function score(r) {
   r.phase = r.round >= r.settings.rounds ? "final" : "scores";
   if (r.phase === "final") {
     r.games = (r.games || 0) + 1;
-    const top = Math.max(...r.players.map((p) => p.score));
-    for (const p of r.players) {
+    const top = Math.max(...players.map((p) => p.score));
+    for (const p of players) {
       p.total = (p.total || 0) + p.score;
       p.games = (p.games || 0) + 1;
-      if (p.score === top) p.wins = (p.wins || 0) + 1;
+      if (
+        r.settings.teams
+          ? r.teamScores[p.team] === Math.max(...r.teamScores)
+          : p.score === top
+      )
+        p.wins = (p.wins || 0) + 1;
     }
   }
   send(r);
@@ -273,6 +313,26 @@ io.on("connection", (s) => {
       : [];
     if (!categories.length || !String(d.name || "").trim())
       return error("Inserisci nome e categorie");
+    const letters =
+      d.letters === undefined
+        ? alphabet
+        : [...new Set(norm(d.letters).replace(/[^A-Z]/g, ""))].join("");
+    if (!letters) return error("Seleziona almeno una lettera");
+    const points = { ...defaults };
+    for (const k of Object.keys(points)) {
+      const value = d.points?.[k] ?? defaults[k];
+      if (!Number.isInteger(value) || value < 0 || value > 100)
+        return error("Punteggi da 0 a 100, solo numeri interi");
+      points[k] = value;
+    }
+    const limit = Number(d.limit || 0);
+    if (
+      !Number.isInteger(limit) ||
+      limit < 0 ||
+      limit > 3600 ||
+      (limit > 0 && limit < 5)
+    )
+      return error("Durata da 5 a 3600 secondi, oppure 0");
     let code;
     do {
       code = crypto.randomBytes(3).toString("hex").toUpperCase();
@@ -281,6 +341,7 @@ io.on("connection", (s) => {
     let room = {
       code,
       host: id,
+      teamScores: [0, 0],
       players: [],
       phase: "lobby",
       round: 0,
@@ -290,6 +351,11 @@ io.on("connection", (s) => {
       deadline: 0,
       settings: {
         categories,
+        letters,
+        points,
+        limit,
+        teams: d.teams === true,
+        late: d.late !== false,
         seconds: Math.max(
           5,
           Math.min(120, Math.round(Number(d.seconds) || 20)),
@@ -303,6 +369,8 @@ io.on("connection", (s) => {
       id,
       name: String(d.name).trim().slice(0, 30),
       score: 0,
+      team: teamFor(room),
+      waiting: room.phase !== "lobby",
       answers: [],
       done: false,
     };
@@ -326,11 +394,17 @@ io.on("connection", (s) => {
       return join(room, old);
     }
     if (d.secret) return error("Accesso scaduto");
-    if (room.phase !== "lobby" || room.players.length >= 20)
-      return error("Stanza non disponibile");
+    if (
+      room.phase !== "lobby" &&
+      (!room.settings.late || room.round >= room.settings.rounds)
+    )
+      return error("Ingresso chiuso per questa partita");
+    if (room.players.length >= 20) return error("Stanza non disponibile");
     let name = String(d.name || "")
       .trim()
       .slice(0, 30);
+    if (room.banned?.includes(norm(name)))
+      return error("Nome escluso dalla stanza");
     if (room.players.some((p) => norm(p.name) === norm(name)))
       return error("Nome già in uso");
     if (!name) return error("Inserisci il nome");
@@ -339,11 +413,38 @@ io.on("connection", (s) => {
       id: token(),
       name,
       score: 0,
+      team: teamFor(room),
+      waiting: room.phase !== "lobby",
       answers: [],
       done: false,
     };
     room.players.push(player);
     join(room, player);
+  });
+  s.on("kick", (id) => {
+    if (!r || p.id !== r.host || id === r.host || r.phase === "final") return;
+    const target = r.players.find((x) => x.id === id);
+    if (!target) return;
+    const victim = io.sockets.sockets.get(target.sid);
+    (r.banned ||= []).push(norm(target.name));
+    r.players = r.players.filter((x) => x !== target);
+    r.skips = (r.skips || []).filter((x) => x !== id);
+    for (const key in r.votes)
+      r.votes[key] = r.votes[key].filter((x) => x !== id);
+    if (victim) {
+      victim.emit("removed");
+      victim.disconnect(true);
+    }
+    if (r.phase === "play" && active(r).every((x) => x.done)) return review(r);
+    send(r);
+  });
+  s.on("team", (id) => {
+    if (r?.phase !== "lobby" || p.id !== r.host || !r.settings.teams) return;
+    const member = r.players.find((x) => x.id === id);
+    if (member) {
+      member.team = 1 - member.team;
+      send(r);
+    }
   });
   s.on("rematch", () => {
     if (r?.phase !== "final" || p.id !== r.host) return;
@@ -351,6 +452,7 @@ io.on("connection", (s) => {
       phase: "lobby",
       round: 0,
       letter: null,
+      teamScores: [0, 0],
       used: [],
       votes: {},
       results: [],
@@ -361,6 +463,12 @@ io.on("connection", (s) => {
   });
   s.on("start", () => {
     if (
+      r?.settings.teams &&
+      p.id === r.host &&
+      [0, 1].some((t) => !r.players.some((x) => x.team === t && x.sid))
+    )
+      return error("Serve almeno un giocatore connesso per squadra");
+    if (
       r &&
       p.id === r.host &&
       ["lobby", "scores"].includes(r.phase) &&
@@ -370,18 +478,27 @@ io.on("connection", (s) => {
     else error("Servono almeno due giocatori connessi");
   });
   s.on("skip", (letter) => {
-    if (r?.phase !== "play" || r.letter !== letter || r.deadline || r.skipped)
+    if (
+      r?.phase !== "play" ||
+      p.waiting ||
+      r.letter !== letter ||
+      r.first ||
+      (r.deadline && Date.now() >= r.deadline) ||
+      r.skipped ||
+      r.settings.letters?.length === 1
+    )
       return;
     const votes = (r.skips ||= []);
     if (votes.includes(p.id)) votes.splice(votes.indexOf(p.id), 1);
     else votes.push(p.id);
-    if (votes.length > r.players.length / 2) start(r, true);
+    if (votes.length > active(r).length / 2) start(r, true);
     else send(r);
   });
   s.on("answer", (d) => {
     if (!d || typeof d !== "object") return;
     if (
       r?.phase === "play" &&
+      !p.waiting &&
       !p.done &&
       (!r.deadline || Date.now() < r.deadline) &&
       Number.isInteger(d.i) &&
@@ -393,7 +510,7 @@ io.on("connection", (s) => {
     }
   });
   s.on("finish", (submission) => {
-    if (r?.phase !== "play" || p.done) return;
+    if (r?.phase !== "play" || p.waiting || p.done) return;
     if (r.deadline && Date.now() >= r.deadline) return review(r);
     // Keep supporting clients that send only the incremental answer events.
     if (submission !== undefined) {
@@ -406,12 +523,17 @@ io.on("connection", (s) => {
         return;
       p.answers = submission.answers.map((a) => a.slice(0, 120));
     }
-    if (!r.deadline) r.first = p.name;
     p.done = true;
-    if (r.players.every((x) => x.done)) return review(r);
-    if (!r.deadline) {
-      r.deadline = Date.now() + r.settings.seconds * 1000;
-      r.timer = setTimeout(() => review(r), r.settings.seconds * 1000);
+    if (active(r).every((x) => x.done)) return review(r);
+    if (!r.first) {
+      r.first = p.name;
+      until(
+        r,
+        Math.min(
+          r.deadline || Infinity,
+          Date.now() + r.settings.seconds * 1000,
+        ),
+      );
     }
     send(r);
   });
@@ -419,7 +541,8 @@ io.on("connection", (s) => {
     if (!d || typeof d !== "object") return;
     if (
       r?.phase !== "review" ||
-      !r.players.some((x) => x.id === d.id) ||
+      (p.waiting && (r.settings.mode !== "presence" || p.id !== r.host)) ||
+      !active(r).some((x) => x.id === d.id) ||
       !Number.isInteger(d.i) ||
       d.i < 0 ||
       d.i >= r.settings.categories.length
@@ -446,6 +569,8 @@ module.exports = { server, io };
 
 async function boot() {
   for (const r of await storage.load()) {
+    r.settings.letters ??= alphabet;
+    r.settings.points ??= defaults;
     rooms.set(r.code, r);
     if (r.phase === "draw") schedule(r);
     if (r.phase === "play" && r.deadline)
