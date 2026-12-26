@@ -5,7 +5,7 @@ const pending = new Map(),
   writes = new Map();
 function save(r, delay = 0) {
   r.expires = new Date(Date.now() + ttl);
-  if (!collection) return;
+  if (!collection || r.closed) return;
   if (pending.has(r) && delay) return;
   clearTimeout(pending.get(r));
   pending.set(
@@ -25,7 +25,7 @@ function flush(r) {
     .then(() => collection.replaceOne({ _id: r.code }, doc, { upsert: true }))
     .catch(() => {
       console.error("Salvataggio MongoDB fallito, nuovo tentativo tra 5 s");
-      if (!pending.has(r)) save(r, 5000);
+      if (!r.closed && !pending.has(r)) save(r, 5000);
     })
     .finally(() => {
       if (writes.get(r) === task) writes.delete(r);
@@ -44,10 +44,27 @@ async function load() {
     .find({ expires: { $gt: new Date() } }, { projection: { _id: 0 } })
     .toArray();
 }
+function remove(r) {
+  clearTimeout(pending.get(r));
+  pending.delete(r);
+  if (!collection) return;
+  const task = (writes.get(r) || Promise.resolve())
+    .then(() => collection.deleteOne({ _id: r.code }))
+    .catch(() => {
+      console.error(
+        "Eliminazione MongoDB non riuscita, nuovo tentativo tra 5 s",
+      );
+      setTimeout(() => remove(r), 5000).unref();
+    })
+    .finally(() => {
+      if (writes.get(r) === task) writes.delete(r);
+    });
+  writes.set(r, task);
+}
 async function close() {
   if (!client) return;
   for (const r of pending.keys()) flush(r);
   await Promise.all(writes.values());
   await client.close();
 }
-module.exports = { load, save, close };
+module.exports = { load, save, close, remove };

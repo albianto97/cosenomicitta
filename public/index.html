@@ -12,6 +12,7 @@
   <body>
     <main>
       <nav>
+        <button id="cancelRoom" hidden>Torna alla home</button>
         <b>✦ &nbsp; NCC</b><button id="theme" aria-label="Cambia tema">☀</button
         ><button id="sound">Suoni sì</button>
       </nav>
@@ -57,15 +58,30 @@ Nomi
 Cose
 Città
 Animali
-Mestieri</textarea></label
-          ><label
-            >Secondi dopo il primo arrivo<input
+Mestieri</textarea>
+          </label>
+          <label
+            >Tempo totale per manche (secondi)<input
+              type="number"
+              id="limit"
+              value="0"
+              min="0"
+              max="3600"
+          /></label>
+          <small
+            >0 = senza limite. Se imposti un limite, deve superare il tempo dopo
+            la prima conclusione.</small
+          >
+          <label
+            >Secondi dopo la prima conclusione<input
               id="seconds"
               type="number"
               min="5"
               max="120"
-              value="20" /></label
-          ><label
+              value="20"
+          /></label>
+          <small id="timing" role="status"></small>
+          <label
             >Manche<input
               id="rounds"
               type="number"
@@ -75,25 +91,15 @@ Mestieri</textarea></label
           ><label
             >Modalità<select id="mode">
               <option value="online">Online · voto a maggioranza</option>
-              <option value="presence">In presenza · decide chi guida</option>
+              <option value="presence" selected>
+                In presenza · decide chi guida
+              </option>
             </select></label
           ><label
             >Partecipazione<select id="teams">
               <option value="no">Individuale</option>
               <option value="yes">Due squadre · Menta e Viola</option>
             </select></label
-          >
-          <label
-            >Tempo massimo per manche (secondi)<input
-              type="number"
-              id="limit"
-              value="0"
-              min="0"
-              max="3600"
-          /></label>
-          <small
-            >0 = senza limite. Da 5 a 3600 secondi. La prima consegna può solo
-            accorciare il tempo rimasto.</small
           >
           <label class="check"
             ><input type="checkbox" checked id="late" /> Consenti ingressi dalla
@@ -115,6 +121,11 @@ Mestieri</textarea></label
               ><button id="bonus">20 / 10 / 5 / 0</button>
             </div>
             <div id="rules"></div>
+            <p class="examples">
+              Con la T, se solo tu scrivi una città valida, vale il primo
+              punteggio. Se scrivi Torino e un altro scrive Trento, vale il
+              secondo per entrambi.
+            </p>
             <small
               >Torino e torino sono la stessa risposta. Un campo vuoto rientra
               tra le risposte non valide.</small

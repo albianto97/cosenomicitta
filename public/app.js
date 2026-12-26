@@ -149,8 +149,8 @@ $("all").onclick = () => choose(alphabet);
 $("none").onclick = () => choose("");
 choose(italian);
 const labels = {
-  solo: "Unica valida nella categoria",
-  unique: "Diversa dalle altre valide",
+  solo: "Solo tu hai risposto correttamente",
+  unique: "Più risposte valide, la tua è originale",
   shared: "Condivisa",
   invalid: "Non valida o vuota",
 };
@@ -201,6 +201,30 @@ function manage(s) {
   $("members").innerHTML =
     `<summary>Giocatori · ${s.players.length} · Stanza ${esc(s.code)}</summary>` +
     roster(s);
+}
+$("cancelRoom").onclick = () => {
+  if (
+    confirm(
+      "Cancellare la partita per tutti? La stanza verrà chiusa e i punteggi andranno persi.",
+    )
+  )
+    socket.emit("cancelRoom");
+};
+socket.on("roomClosed", () => {
+  try {
+    sessionStorage.removeItem("room");
+    if (JSON.parse(localStorage.getItem("ncc"))?.code === state?.code)
+      localStorage.removeItem("ncc");
+  } catch {}
+  location.replace("/?closed=1");
+});
+if (location.search === "?closed=1") {
+  $("notice").textContent = "Partita cancellata. La stanza è stata chiusa.";
+  history.replaceState(null, "", "/");
+  setTimeout(() => {
+    if ($("notice").textContent.startsWith("Partita cancellata"))
+      $("notice").textContent = "";
+  }, 3500);
 }
 socket.on("removed", () => {
   try {
@@ -293,6 +317,7 @@ socket.on("notice", (m) => {
     screen("");
     $("game").hidden = true;
     $("home").hidden = false;
+    $("cancelRoom").hidden = true;
     previous = "";
   }
   $("notice").textContent = m;
@@ -300,7 +325,29 @@ socket.on("notice", (m) => {
     if ($("notice").textContent === m) $("notice").textContent = "";
   }, 4000);
 });
+function validateTimers() {
+  const duration = $("limit").valueAsNumber,
+    after = $("seconds").valueAsNumber;
+  const error =
+    !Number.isInteger(after) || after < 5 || after > 120
+      ? "Scegli da 5 a 120 secondi dopo la prima conclusione."
+      : !Number.isInteger(duration) || duration < 0 || duration > 3600
+        ? "Imposta il tempo totale da 0 a 3600 secondi."
+        : duration !== 0 && duration <= after
+          ? "Il tempo totale deve essere di almeno " +
+            (after + 1) +
+            " secondi, oppure 0 per giocare senza limite."
+          : "";
+  $("timing").textContent =
+    error || "La prima conclusione può solo ridurre il tempo rimasto.";
+  $("timing").classList.toggle("error", !!error);
+  $("create").disabled = !!error;
+  return !error;
+}
+$("limit").oninput = $("seconds").oninput = validateTimers;
+validateTimers();
 $("create").onclick = () =>
+  validateTimers() &&
   socket.emit("create", {
     name: $("name").value,
     letters: selected(),
@@ -342,7 +389,7 @@ function tick() {
           1,
           (state.deadline - Date.now() - offset) /
             (1000 *
-              (state.first
+              (state.shortened
                 ? state.settings.seconds
                 : state.settings.limit || 1)),
         ),
@@ -373,6 +420,7 @@ function tick() {
 setInterval(tick, 150);
 socket.on("state", (s) => {
   state = s;
+  $("cancelRoom").hidden = s.me !== s.host;
   offset = s.now - Date.now();
   $("home").hidden = true;
   $("game").hidden = false;
@@ -511,8 +559,9 @@ socket.on("state", (s) => {
       html += host
         ? button("Rivincita", "rematch")
         : "Chi guida può avviare la rivincita.";
-      html +=
-        '<button class="secondary" data-action="leave">Torna alla home</button>';
+      if (!host)
+        html +=
+          '<button class="secondary" data-action="leave">Torna alla home</button>';
     }
   }
   $("game").innerHTML = html + '<details id="members"></details>';

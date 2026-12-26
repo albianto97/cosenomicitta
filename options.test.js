@@ -41,8 +41,8 @@ test("Torino = torino, bonus, squadre, espulsione, ingressi e scadenza", async (
       rounds: 2,
       letters: "t",
       teams: true,
-      limit: 5,
-      seconds: 20,
+      limit: 6,
+      seconds: 5,
       points: { solo: 20, unique: 10, shared: 5, invalid: 0 },
       categories: ["Città", "Nomi", "Cose"],
     },
@@ -80,7 +80,7 @@ test("Torino = torino, bonus, squadre, espulsione, ingressi e scadenza", async (
     { round: 1, answers: ["Torino", "Tina", "Tavolo"] },
     (x) => x.first === "Anna",
   );
-  assert.equal(first.deadline, play.deadline);
+  assert.ok(first.deadline < play.deadline);
   await action(
     b,
     "finish",

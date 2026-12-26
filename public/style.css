@@ -677,3 +677,44 @@ progress {
 .light #game small.team1 {
   color: #682c99;
 }
+nav:has(#cancelRoom:not([hidden])) {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  background: var(--well);
+  padding: 6px;
+  border-radius: 14px;
+  gap: 4px;
+}
+#cancelRoom:not([hidden]) + b {
+  display: none;
+}
+#cancelRoom {
+  margin-right: auto;
+  background: var(--card);
+  padding: 6px 10px;
+}
+body:has(#cancelRoom:not([hidden])) .sticky {
+  top: 52px;
+}
+body:has(#cancelRoom:not([hidden])) input {
+  scroll-margin-top: 210px;
+}
+#setup #timing.error {
+  color: #ffb5ce;
+  font-weight: 700;
+}
+.light #setup #timing.error {
+  color: #9e164c;
+}
+.examples {
+  font-size: 14px;
+  line-height: 1.55;
+}
+@media (max-width: 350px) {
+  nav button,
+  #cancelRoom {
+    font-size: 12px;
+    padding: 5px;
+  }
+}

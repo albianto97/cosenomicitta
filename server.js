@@ -97,6 +97,7 @@ function until(r, deadline) {
   r.timer = setTimeout(() => review(r), Math.max(0, deadline - Date.now()));
 }
 function send(r) {
+  if (r.closed) return;
   storage.save(r);
   elect(r);
   for (const p of r.players) {
@@ -122,6 +123,7 @@ function send(r) {
       phase: r.phase,
       startsAt: r.startsAt,
       first: r.first,
+      shortened: r.shortened,
       skipped: r.skipped,
       skips: r.skips || [],
       games: r.games || 0,
@@ -163,6 +165,7 @@ function start(r, skip = false) {
   r.deadline = 0;
   Object.assign(r, {
     first: null,
+    shortened: false,
     skips: [],
     skipped: skip,
     letter: null,
@@ -333,6 +336,13 @@ io.on("connection", (s) => {
       (limit > 0 && limit < 5)
     )
       return error("Durata da 5 a 3600 secondi, oppure 0");
+    const seconds = Number(d.seconds ?? 20);
+    if (!Number.isInteger(seconds) || seconds < 5 || seconds > 120)
+      return error("Scegli da 5 a 120 secondi dopo la prima conclusione");
+    if (limit && limit <= seconds)
+      return error(
+        "Il tempo totale deve superare i secondi dopo la prima conclusione",
+      );
     let code;
     do {
       code = crypto.randomBytes(3).toString("hex").toUpperCase();
@@ -356,12 +366,9 @@ io.on("connection", (s) => {
         limit,
         teams: d.teams === true,
         late: d.late !== false,
-        seconds: Math.max(
-          5,
-          Math.min(120, Math.round(Number(d.seconds) || 20)),
-        ),
+        seconds,
         rounds: Math.max(1, Math.min(20, Math.round(Number(d.rounds) || 5))),
-        mode: d.mode === "presence" ? "presence" : "online",
+        mode: d.mode === "online" ? "online" : "presence",
       },
     };
     let player = {
@@ -420,6 +427,21 @@ io.on("connection", (s) => {
     };
     room.players.push(player);
     join(room, player);
+  });
+  s.on("cancelRoom", () => {
+    if (!r || p.id !== r.host || r.closed) return;
+    r.closed = true;
+    rooms.delete(r.code);
+    clearTimeout(r.timer);
+    clearTimeout(r.transfer);
+    storage.remove(r);
+    for (const member of r.players) {
+      const peer = io.sockets.sockets.get(member.sid);
+      if (peer) {
+        peer.emit("roomClosed");
+        peer.disconnect(true);
+      }
+    }
   });
   s.on("kick", (id) => {
     if (!r || p.id !== r.host || id === r.host || r.phase === "final") return;
@@ -527,13 +549,12 @@ io.on("connection", (s) => {
     if (active(r).every((x) => x.done)) return review(r);
     if (!r.first) {
       r.first = p.name;
-      until(
-        r,
-        Math.min(
-          r.deadline || Infinity,
-          Date.now() + r.settings.seconds * 1000,
-        ),
-      );
+      const cutoff = Date.now() + r.settings.seconds * 1000;
+      // Preserve the original deadline and timer when less time is left.
+      if (!r.deadline || cutoff < r.deadline) {
+        r.shortened = true;
+        until(r, cutoff);
+      }
     }
     send(r);
   });

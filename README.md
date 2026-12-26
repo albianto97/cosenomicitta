@@ -64,8 +64,16 @@ La classifica riporta i punti della manche e il totale. Apri Dettaglio punti per
 
 - **Lettere.** Scegli le italiane, tutte e 26 oppure una selezione personalizzata. L’estrazione evita le ripetizioni fino a esaurimento. Con una sola lettera il cambio è disabilitato.
 - **Punteggi.** Ogni valore è modificabile tra 0 e 100. Il profilo classico assegna 10/10/5/0. Il profilo bonus assegna 20 quando solo un partecipante dà una risposta valida nella categoria, 10 se la parola è unica fra più risposte valide, 5 a ciascuno se è condivisa e 0 per risposta vuota, esclusa o con iniziale sbagliata. Si confrontano le parole nella stessa categoria, ignorando maiuscole, accenti e spazi superflui. Torino, torino e TORINO sono equivalenti anche tra compagni.
-- **Tempo.** Imposta 0 per giocare senza scadenza iniziale o da 5 a 3600 secondi. Il tempo parte alla rivelazione della lettera. La prima consegna lascia il minore tra i secondi configurati per la chiusura e il tempo residuo. Se cambia la lettera il tempo riparte.
+- **Tempo.** Imposta 0 per giocare senza scadenza iniziale o da 6 a 3600 secondi, sempre più dei secondi dopo la prima conclusione. Il tempo parte alla rivelazione della lettera. La prima consegna lascia il minore tra i secondi configurati per la chiusura e il tempo residuo. Se cambia la lettera il tempo riparte.
 - **Squadre.** L’app assegna automaticamente i nuovi giocatori alla squadra meno numerosa. In sala chi guida usa Sposta per cambiare le formazioni. Serve un partecipante connesso per squadra per iniziare ogni manche. Tutti compilano una scheda e votano individualmente. Menta e Viola sommano i punti dei propri membri. Le manche già confermate restano conteggiate anche in caso di espulsione. I membri della squadra vincitrice ricevono una vittoria nella classifica della serata.
 - **Ingressi.** Se abilitati, i nuovi giocatori attendono la prossima manche con zero punti. Non partecipano ai voti della manche in corso. L’ultima manche chiude gli ingressi. I giocatori già iscritti possono riconnettersi.
 - **Espulsione.** Chi guida sceglie Espelli nella sala oppure nel menu Giocatori durante la partita e conferma. La sessione termina e quel nome resta escluso dalla stanza. Senza account una persona può registrarsi con un altro nome.
 - **Test.** Esegui `node --test options.test.js` per verificare Torino/torino, bonus, punteggi per squadra, ingresso, espulsione e timer massimo.
+
+## Versione 4.1
+
+La modalità iniziale è In presenza. Per giocare con la maggioranza seleziona Online. Il tempo totale 0 indica una manche senza limite iniziale. Con 60 secondi totali e 20 dopo la prima conclusione, se rimangono 10 secondi il conto prosegue da 10. Se ne rimangono 35, scende a 20. Si applica sempre la scadenza più vicina.
+
+Il pulsante Torna alla home in alto è riservato a chi guida la stanza. Confermando si chiude la stanza per tutti, si perdono i punteggi e il codice smette di funzionare. Annullando si continua la partita.
+
+Esegui `node --test timer.test.js` per il test breve. Per la prova da 60 secondi in PowerShell imposta `$env:REAL_TIMER="1"` prima del comando.
