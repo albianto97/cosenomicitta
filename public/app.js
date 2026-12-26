@@ -159,7 +159,7 @@ socket.on("state", (s) => {
     html += `<div class="sticky"><div>Manche ${s.round}/${s.settings.rounds}<div class="letter">${s.letter}</div></div><div class="timer" id="timer"></div></div><div class="fields" id="fields">${s.settings.categories.map((c, i) => `<label>${esc(c)}<input data-i="${i}" maxlength="120" autocomplete="off" enterkeyhint="next" value="${esc(s.answers[s.me]?.[i])}" ${me.done ? "disabled" : ""}></label>`).join("")}</div><div class="bottom"><button id="finish" data-action="finish" ${me.done ? "disabled" : ""}>${me.done ? "Risposte consegnate" : "Concludi"}</button></div>`;
   } else if (s.phase === "review") {
     html +=
-      "<h2>Controllo risposte</h2><p>Segnala le risposte non valide. " +
+      `<h2>Controllo risposte · ${esc(s.letter)}</h2><p>Le parole devono iniziare con ${esc(s.letter)}. Segnala solo le risposte non valide. ` +
       (s.settings.mode === "online"
         ? "Decide la maggioranza degli altri giocatori."
         : "Decide chi guida la stanza.") +
@@ -186,6 +186,14 @@ socket.on("state", (s) => {
           `<div class="row"><b>${ranking.findIndex((x) => x.score === p.score) + 1}. ${esc(p.name)}</b><span>${p.score} pt (+${s.results.find((x) => x.id === p.id)?.points || 0})</span></div>`,
       )
       .join("")}</div>`;
+    html += `<details class="panel"><summary>Dettaglio punti · Lettera ${esc(s.letter)}</summary>`;
+    s.settings.categories.forEach((category, i) => {
+      html += `<h3>${esc(category)}</h3>`;
+      for (const row of s.results) {
+        html += `<div class="row"><div>${esc(row.name)} · <b>${esc(s.answers[row.id]?.[i] || "—")}</b><br><small>${esc(row.reasons?.[i])}</small></div><b style="flex:none">${row.cells[i]} pt</b></div>`;
+      }
+    });
+    html += "</details>";
     if (host && s.phase === "scores")
       html += button("Prossima manche", "start");
     if (s.phase === "final") {
@@ -275,6 +283,16 @@ $("game").addEventListener("click", (e) => {
     sessionStorage.removeItem("room");
     localStorage.removeItem("ncc");
     location.reload();
+    return;
+  }
+  if (a === "finish") {
+    socket.emit("finish", {
+      round: state.round,
+      answers: Array.from(
+        document.querySelectorAll("#fields input"),
+        (el) => el.value,
+      ),
+    });
     return;
   }
   if (a) socket.emit(a);

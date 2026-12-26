@@ -156,6 +156,7 @@ function score(r) {
   const results = [];
   for (const p of r.players) {
     let points = 0;
+    const reasons = [];
     const cells = p.answers.map((a, i) => {
       const n = norm(a),
         v = r.votes[p.id + ":" + i] || [];
@@ -177,6 +178,17 @@ function score(r) {
                 (r.players.length - 1) / 2),
         );
       const value = invalid ? 0 : duplicate ? 5 : 10;
+      reasons.push(
+        !n
+          ? "Nessuna risposta ricevuta"
+          : !n.startsWith(r.letter)
+            ? "Iniziale diversa da " + r.letter
+            : invalid
+              ? "Esclusa in votazione"
+              : duplicate
+                ? "Condivisa"
+                : "Unica",
+      );
       if (value === 10) {
         p.unique = (p.unique || 0) + 1;
         r.highlights = [
@@ -188,7 +200,14 @@ function score(r) {
       return value;
     });
     p.score += points;
-    results.push({ id: p.id, name: p.name, points, cells, total: p.score });
+    results.push({
+      id: p.id,
+      name: p.name,
+      points,
+      cells,
+      reasons,
+      total: p.score,
+    });
   }
   r.results = results;
   r.phase = r.round >= r.settings.rounds ? "final" : "scores";
@@ -339,8 +358,20 @@ io.on("connection", (s) => {
       storage.save(r, 300);
     }
   });
-  s.on("finish", () => {
+  s.on("finish", (submission) => {
     if (r?.phase !== "play" || p.done) return;
+    if (r.deadline && Date.now() >= r.deadline) return review(r);
+    // Keep supporting clients that send only the incremental answer events.
+    if (submission !== undefined) {
+      if (
+        submission?.round !== r.round ||
+        !Array.isArray(submission.answers) ||
+        submission.answers.length !== p.answers.length ||
+        !submission.answers.every((a) => typeof a === "string")
+      )
+        return;
+      p.answers = submission.answers.map((a) => a.slice(0, 120));
+    }
     p.done = true;
     if (r.players.every((x) => x.done)) return review(r);
     if (!r.deadline) {

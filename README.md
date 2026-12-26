@@ -36,3 +36,18 @@ Per installare sul telefono usa un indirizzo HTTPS valido. Su Android cerca Inst
 
 ## Test
 Esegui npm test. Per includere il riavvio con MongoDB imposta TEST_MONGODB_URI su un database di prova separato e lascia libera la porta 31995.
+
+## Verifica della classifica parziale con A e B
+
+Con Node.js installato, esegui `npm ci` e poi `node --test partial.test.js`.
+Il test avvia il server su una porta libera e consegna due risposte distinte con la lettera estratta senza inviare i singoli tasti. Verifica che entrambi ricevano 10 pt (+10) nella prima manche di due. Con `npm test` esegui anche le altre prove.
+
+Per la prova facoltativa da due finestre mobili simulate, avvia `npm start` e in un secondo terminale esegui:
+
+```
+python -m pip install playwright
+python -m playwright install chromium
+python test_mobile.py
+```
+
+Il test confronta la digitazione normale con il caso in cui il browser mostra la parola ma non emette l'evento input. Controlla la classifica e il dettaglio punti su entrambi gli schermi.
