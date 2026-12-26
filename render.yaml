@@ -1,0 +1,9 @@
+services:
+  - type: web
+    name: nomi-cose-citta
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /healthz
+    numInstances: 1
