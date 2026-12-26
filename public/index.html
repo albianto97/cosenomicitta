@@ -63,17 +63,18 @@ Mestieri</textarea></label
             Entra
           </button>
         </div>
+        <button id="install" hidden>Installa sul telefono</button>
+        <details id="help">
+          <summary>Aggiungi alla schermata Home</summary>
+          <p id="instructions">
+            Su Android apri il menu del browser e scegli Installa app o Aggiungi
+            alla schermata Home. Su iPhone usa Condividi in Safari e poi
+            Aggiungi alla schermata Home. Per giocare serve la connessione al
+            server.
+          </p>
+        </details>
       </section>
       <section id="game" hidden></section>
-      <button id="install" hidden>Installa sul telefono</button>
-      <details id="help">
-        <summary>Aggiungi alla schermata Home</summary>
-        <p id="instructions">
-          Su Android apri il menu del browser e scegli Installa app o Aggiungi
-          alla schermata Home. Su iPhone usa Condividi in Safari e poi Aggiungi
-          alla schermata Home. Per giocare serve la connessione al server.
-        </p>
-      </details>
     </main>
     <script src="/socket.io/socket.io.js"></script>
     <script src="app.js"></script>

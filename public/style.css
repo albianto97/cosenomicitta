@@ -201,3 +201,27 @@ summary {
     display: none;
   }
 }
+#install {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  min-height: 40px;
+  margin: 14px auto 0;
+  padding: 8px 15px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #f8f5ff;
+  background: #514471;
+}
+#help {
+  font-size: 14px;
+  text-align: center;
+}
+#help summary {
+  padding: 12px 0;
+}
+@media (display-mode: standalone) {
+  #install {
+    display: none;
+  }
+}

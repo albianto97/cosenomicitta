@@ -182,8 +182,8 @@ socket.on("state", (s) => {
     ]
       .sort((a, b) => b.score - a.score)
       .map(
-        (p, i) =>
-          `<div class="row"><b>${i + 1}. ${esc(p.name)}</b><span>${p.score} pt (+${s.results.find((x) => x.id === p.id)?.points || 0})</span></div>`,
+        (p, i, ranking) =>
+          `<div class="row"><b>${ranking.findIndex((x) => x.score === p.score) + 1}. ${esc(p.name)}</b><span>${p.score} pt (+${s.results.find((x) => x.id === p.id)?.points || 0})</span></div>`,
       )
       .join("")}</div>`;
     if (host && s.phase === "scores")
