@@ -1,4 +1,4 @@
-# Nomi Cose Città! 2.0
+# Nomi Cose Città! 3.0
 
 ## Prima partita
 Estrai tutto lo ZIP. Installa Node.js 22 o 24 e apri il terminale nella cartella ncc. Esegui in ordine
@@ -51,3 +51,11 @@ python test_mobile.py
 ```
 
 Il test confronta la digitazione normale con il caso in cui il browser mostra la parola ma non emette l'evento input. Controlla la classifica e il dettaglio punti su entrambi gli schermi.
+
+## Comandi della versione 3.0
+
+Inserisci il nome e scegli Crea partita o Entra in partita. Sole e luna cambiano il tema. Il pulsante Suoni attiva o disattiva insieme i segnali acustici e la vibrazione, disponibile solo sui dispositivi compatibili.
+
+Il server rivela la lettera dopo tre secondi. Prima della prima consegna puoi votare Cambia lettera oppure ritirare il voto. Se vota a favore più della metà dei partecipanti, si cancellano le risposte della manche e si estrae un’altra lettera. È possibile un solo cambio per manche. La barra misura i campi compilati. La validità delle parole viene verificata in seguito.
+
+La classifica riporta i punti della manche e il totale. Apri Dettaglio punti per vedere il motivo di ciascun punteggio. Il podio include i pari merito. Chi guida può proporre una rivincita nella stessa stanza.

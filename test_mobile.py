@@ -20,13 +20,15 @@ with sync_playwright() as pw:
                  is_mobile=True,has_touch=True) for w in (360,390)]
         a,b = pages
         for p,name in zip(pages,'AB'):
-            p.set_default_timeout(5000)
+            p.set_default_timeout(8500)
             p.goto(url)
             p.fill('#name',name)
+        a.tap('#new')
         a.fill('#rounds','2')
         a.fill('#categories','Città')
         a.tap('#create')
         code = a.inner_text('#game .row b').split()[-1]
+        b.tap('#enter')
         b.fill('#code',code)
         b.tap('#join')
         a.locator('#game .panel').last.locator('.row').nth(1).wait_for()
@@ -49,7 +51,7 @@ with sync_playwright() as pw:
             table = p.locator('#game .panel').first.inner_text()
             print(table)
             assert table.count('10 pt (+10)') == 2, table
-            assert '1. A' in table and '1. B' in table
+            assert table.count('1. ')==2
             p.tap('#game details summary')
             assert p.inner_text('#game details').count('Unica') == 2
             p.close()

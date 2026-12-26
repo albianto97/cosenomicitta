@@ -7,10 +7,125 @@ let state,
 try {
   session = JSON.parse(localStorage.getItem("ncc"));
 } catch {}
+function screen(which) {
+  $("choices").hidden = !!which;
+  $("back").hidden = !which;
+  $("setup").hidden = which !== "setup";
+  $("access").hidden = which !== "access";
+  $("home").classList.toggle("editing", !!which);
+  $("notice").textContent = "";
+  window.scrollTo(0, 0);
+}
+$("new").onclick = () => screen("setup");
+$("enter").onclick = () => screen("access");
+$("back").onclick = () => screen("");
+let muted = false,
+  light = false,
+  ctx,
+  lastBeat = "";
+try {
+  muted = localStorage.muted === "1";
+  light = localStorage.theme === "light";
+} catch {}
+function prefs() {
+  document.body.classList.toggle("light", light);
+  $("theme").textContent = light ? "☾" : "☀";
+  $("sound").textContent = muted ? "Suoni no" : "Suoni sì";
+  $("sound").setAttribute("aria-pressed", String(!muted));
+  try {
+    localStorage.muted = muted ? "1" : "0";
+    localStorage.theme = light ? "light" : "dark";
+  } catch {}
+}
+prefs();
+function unlock() {
+  if (muted) return;
+  try {
+    ctx ??= new AudioContext();
+    if (ctx.state === "suspended") ctx.resume().catch(() => {});
+  } catch {}
+}
+document.addEventListener("pointerdown", unlock);
+document.addEventListener("keydown", unlock);
+function pulse(hz, duration = 0.11, vibrate = false) {
+  if (muted || document.hidden) return;
+  if (vibrate) navigator.vibrate?.(45);
+  if (ctx?.state !== "running") return;
+  const osc = ctx.createOscillator(),
+    gain = ctx.createGain(),
+    now = ctx.currentTime;
+  osc.frequency.value = hz;
+  gain.gain.setValueAtTime(0.075, now);
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+  osc.connect(gain).connect(ctx.destination);
+  osc.start();
+  osc.stop(now + duration);
+}
+$("sound").onclick = () => {
+  muted = !muted;
+  prefs();
+  unlock();
+  pulse(600);
+};
+$("theme").onclick = () => {
+  light = !light;
+  prefs();
+};
+function avatar(p) {
+  return `<i class="avatar" aria-hidden="true" style="--h:${parseInt(p.id.slice(0, 5), 16) % 360}">${esc([...p.name][0].toUpperCase())}</i>`;
+}
+function podium(s) {
+  const order = [...s.players].sort((a, b) => b.score - a.score);
+  const leaders = order.filter(
+    (p) => order.findIndex((q) => q.score === p.score) < 3,
+  );
+  return `<div class="podium">${leaders
+    .map((p) => {
+      const rank = 1 + order.findIndex((q) => q.score === p.score);
+      return `<div style="--rank:${rank}">${avatar(p)}<b>${esc(p.name)}</b><strong>${rank}°</strong></div>`;
+    })
+    .join("")}</div>`;
+}
+function celebrate() {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  for (let i = 0; i < 60; i++) {
+    const bit = document.createElement("i");
+    bit.className = "bit";
+    bit.style.left = Math.random() * 96 + "%";
+    bit.style.background = ["#ffc95c", "#77efce", "#a78bfa", "#ff82aa"][i % 4];
+    bit.style.animationDelay = Math.random() * 0.75 + "s";
+    document.body.append(bit);
+    setTimeout(() => bit.remove(), 3400);
+  }
+}
+function progress() {
+  if (!$("meter")) return;
+  const count = [...document.querySelectorAll("#fields input")].filter((el) =>
+    el.value.trim(),
+  ).length;
+  $("meter").value = count;
+  $("total").textContent = count + " / " + state.settings.categories.length;
+  const skip = $("skip");
+  if (skip) {
+    skip.hidden = !!state.deadline || !!state.skipped;
+    skip.textContent =
+      (state.skips.includes(state.me) ? "Ritira voto" : "Cambia lettera") +
+      " · " +
+      state.skips.length +
+      "/" +
+      (Math.floor(state.players.length / 2) + 1);
+  }
+  $("alert").textContent = state.deadline
+    ? state.players.find((p) => p.id === state.me).done
+      ? "Consegnato! Attendi gli altri."
+      : state.first + " ha finito!"
+    : "";
+}
+
 const invited = new URLSearchParams(location.search).get("room")?.toUpperCase();
 if (invited && /^[A-F0-9]{6}$/.test(invited)) {
   $("code").value = invited;
-  $("home").insertBefore($("join").parentElement, $("create").parentElement);
+  screen("access");
   $("join").textContent = "Entra nella stanza " + invited;
   $("create").parentElement.hidden = true;
 }
@@ -85,7 +200,7 @@ socket.on("notice", (m) => {
   if (["Stanza non trovata", "Accesso scaduto"].includes(m)) {
     autoResume = false;
     $("resume").hidden = true;
-    $("create").parentElement.hidden = false;
+    screen("");
     $("game").hidden = true;
     $("home").hidden = false;
     previous = "";
@@ -105,6 +220,19 @@ $("join").onclick = () =>
 const button = (label, action) =>
   `<button data-action="${action}">${label}</button>`;
 function tick() {
+  if ($("draw") && state) {
+    const ms = Math.max(0, state.startsAt - Date.now() - offset);
+    const second = Math.ceil(ms / 1000);
+    $("count").textContent = second || "Via!";
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
+      $("roll").textContent = "ABCDEFGHILMNOPQRSTUVZ"[
+        Math.floor(ms / 120) % 21
+      ];
+    if (lastBeat !== second) {
+      lastBeat = second;
+      pulse(440);
+    }
+  }
   let t = $("timer");
   if (t && state) {
     t.style.setProperty(
@@ -120,6 +248,12 @@ function tick() {
         360 +
         "deg",
     );
+    const left = Math.ceil((state.deadline - Date.now() - offset) / 1000);
+    t.classList.toggle("urgent", left > 0 && left <= 5);
+    if (left > 0 && left <= 5 && lastBeat !== left) {
+      lastBeat = left;
+      pulse(780, 0.1, true);
+    }
     t.textContent = state.deadline
       ? Math.max(0, Math.ceil((state.deadline - Date.now() - offset) / 1000)) +
         " s"
@@ -136,6 +270,16 @@ socket.on("state", (s) => {
   const host = s.me === s.host,
     me = s.players.find((p) => p.id === s.me),
     key = s.phase + s.round;
+  if (previous !== key) {
+    lastBeat = "";
+    if (s.phase === "play") pulse(930, 0.25);
+    if (s.phase === "review") pulse(320, 0.28);
+    if (s.phase === "final") {
+      celebrate();
+      pulse(1080, 0.4);
+    }
+  } else if (s.phase === "play" && s.deadline && !$("alert")?.textContent)
+    pulse(550, 0.28, true);
   let html = `<div class="row"><b>Stanza ${esc(s.code)}</b><button class="secondary" data-action="copy" style="width:auto;margin:0">Copia codice</button></div>`;
   html +=
     "<small>Guida la stanza · " +
@@ -145,7 +289,9 @@ socket.on("state", (s) => {
     html +=
       '<div class="panel invite"><div><h2>Invita gli amici</h2><p id="hint">Scansiona il QR per entrare</p><a id="wa" target="_blank" rel="noopener noreferrer">Invita su WhatsApp</a><button class="secondary" id="link">Copia link</button></div><img id="qr" alt="QR per entrare nella stanza" width="160" height="160"></div>';
 
-    html += `<div class="panel"><h2>In attesa di giocatori</h2>${s.players.map((p) => `<div class="row">${esc(p.name)} ${p.online ? "🟢" : "⚪"}</div>`).join("")}<p>${s.settings.categories.length} categorie · ${s.settings.rounds} manche · ${s.settings.seconds} secondi</p>${host ? button("Inizia partita", "start") : "Attendi chi guida la stanza"}</div>`;
+    html += `<div class="panel"><h2>In attesa di giocatori</h2>${s.players.map((p) => `<div class="row"><b>${avatar(p)}${esc(p.name)}</b> ${p.online ? "🟢" : "⚪"}</div>`).join("")}<p>${s.settings.categories.length} categorie · ${s.settings.rounds} manche · ${s.settings.seconds} secondi</p>${host ? button("Inizia partita", "start") : "Attendi chi guida la stanza"}</div>`;
+  } else if (s.phase === "draw") {
+    html = `<section id="draw"><b>Manche ${s.round} · ${s.skipped ? "Nuova lettera" : "Estrazione"}</b><div id="roll" aria-hidden="true">?</div><h2 id="count" aria-live="polite"></h2></section>`;
   } else if (s.phase === "play") {
     if (previous === key && $("fields")) {
       $("finish").disabled = me.done;
@@ -153,10 +299,11 @@ socket.on("state", (s) => {
       document
         .querySelectorAll("#fields input")
         .forEach((x) => (x.disabled = me.done));
+      progress();
       tick();
       return;
     }
-    html += `<div class="sticky"><div>Manche ${s.round}/${s.settings.rounds}<div class="letter">${s.letter}</div></div><div class="timer" id="timer"></div></div><div class="fields" id="fields">${s.settings.categories.map((c, i) => `<label>${esc(c)}<input data-i="${i}" maxlength="120" autocomplete="off" enterkeyhint="next" value="${esc(s.answers[s.me]?.[i])}" ${me.done ? "disabled" : ""}></label>`).join("")}</div><div class="bottom"><button id="finish" data-action="finish" ${me.done ? "disabled" : ""}>${me.done ? "Risposte consegnate" : "Concludi"}</button></div>`;
+    html = `<div class="sticky"><div>Manche ${s.round}/${s.settings.rounds}<div class="letter">${s.letter}</div></div><div class="progress"><b id="total"></b><progress id="meter" aria-label="Risposte compilate" max="${s.settings.categories.length}"></progress></div><div class="timer" id="timer"></div><div id="alert" role="status"></div></div><button id="skip" data-action="skip"></button><div class="fields" id="fields">${s.settings.categories.map((c, i) => `<label>${esc(c)}<input data-i="${i}" maxlength="120" autocomplete="off" enterkeyhint="next" value="${esc(s.answers[s.me]?.[i])}" ${me.done ? "disabled" : ""}></label>`).join("")}</div><div class="bottom"><button id="finish" data-action="finish" ${me.done ? "disabled" : ""}>${me.done ? "Risposte consegnate" : "Concludi"}</button></div>`;
   } else if (s.phase === "review") {
     html +=
       `<h2>Controllo risposte · ${esc(s.letter)}</h2><p>Le parole devono iniziare con ${esc(s.letter)}. Segnala solo le risposte non valide. ` +
@@ -177,13 +324,14 @@ socket.on("state", (s) => {
       ? button("Conferma punteggi", "score")
       : "Attendi la conferma di chi guida";
   } else {
+    if (s.phase === "final") html += podium(s);
     html += `<div class="panel"><h2>${s.phase === "final" ? "🏆 Classifica finale" : "Classifica parziale"}</h2>${[
       ...s.players,
     ]
       .sort((a, b) => b.score - a.score)
       .map(
         (p, i, ranking) =>
-          `<div class="row"><b>${ranking.findIndex((x) => x.score === p.score) + 1}. ${esc(p.name)}</b><span>${p.score} pt (+${s.results.find((x) => x.id === p.id)?.points || 0})</span></div>`,
+          `<div class="row"><b>${ranking.findIndex((x) => x.score === p.score) + 1}. ${avatar(p)}${esc(p.name)}</b><span>${p.score} pt (+${s.results.find((x) => x.id === p.id)?.points || 0})</span></div>`,
       )
       .join("")}</div>`;
     html += `<details class="panel"><summary>Dettaglio punti · Lettera ${esc(s.letter)}</summary>`;
@@ -200,7 +348,8 @@ socket.on("state", (s) => {
       html +=
         '<div class="panel"><h2>La serata · ' +
         s.games +
-        " partite</h2><small>Vittorie · Punti · Risposte uniche</small>" +
+        (s.games === 1 ? " partita" : " partite") +
+        "</h2><small>Vittorie · Punti · Risposte uniche</small>" +
         [...s.players]
           .sort((a, b) => b.wins - a.wins || b.total - a.total)
           .map(
@@ -241,12 +390,25 @@ socket.on("state", (s) => {
     }
   }
   $("game").innerHTML = html;
+  progress();
+  if (
+    previous !== key &&
+    !matchMedia("(prefers-reduced-motion: reduce)").matches
+  )
+    $("game").animate(
+      [
+        { opacity: 0, translate: "0 8px" },
+        { opacity: 1, translate: "0 0" },
+      ],
+      { duration: 220 },
+    );
   if (s.phase === "lobby") invite(s.code);
   if (previous !== key) window.scrollTo(0, 0);
   previous = key;
   tick();
 });
 $("game").addEventListener("input", (e) => {
+  progress();
   if (e.target.dataset.i !== undefined)
     socket.emit("answer", {
       i: Number(e.target.dataset.i),
@@ -270,6 +432,7 @@ $("game").addEventListener("click", (e) => {
     return;
   }
   let a = b.dataset.action;
+  if (a === "skip") return socket.emit("skip", state.letter);
   if (a === "copy") {
     const fallback = () => prompt("Copia il codice della stanza", state.code);
     if (navigator.clipboard)

@@ -11,17 +11,41 @@
   </head>
   <body>
     <main>
-      <header>
-        <small>IL GIOCO DELLE PAROLE</small>
-        <h1>Nomi<span> Cose</span> Città!</h1>
-      </header>
+      <nav>
+        <b>✦ &nbsp; NCC</b><button id="theme" aria-label="Cambia tema">☀</button
+        ><button id="sound">Suoni sì</button>
+      </nav>
       <div id="notice" role="alert"></div>
       <section id="home">
+        <header>
+          <div class="deck" aria-hidden="true"><i>N</i><i>C</i><i>C</i></div>
+          <h1>Nomi<span> Cose</span> Città!</h1>
+          <p>Una lettera, mille idee. Chi finisce prima?</p>
+        </header>
         <button id="resume" hidden></button>
         <label
           >Il tuo nome<input id="name" maxlength="30" autocomplete="nickname"
         /></label>
-        <div class="panel">
+        <div id="choices">
+          <button id="new">＋ &nbsp; Crea partita</button
+          ><button class="secondary" id="enter">
+            <svg
+              aria-hidden="true"
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.5"
+              style="vertical-align: middle"
+            >
+              <path d="M3 12h16m-7-7 7 7-7 7" />
+            </svg>
+            &nbsp; Entra in partita
+          </button>
+        </div>
+        <button hidden id="back">← Indietro</button>
+        <div class="panel" id="setup" hidden>
           <h2>Crea una stanza</h2>
           <label>Pacchetto di categorie<select id="pack"></select></label>
           <label
@@ -55,13 +79,14 @@ Mestieri</textarea></label
             </select></label
           ><button id="create">Crea stanza</button>
         </div>
-        <div class="panel">
+        <div class="panel" id="access" hidden>
           <h2>Entra con un codice</h2>
-          <input id="code" placeholder="CODICE" maxlength="6" /><button
-            id="join"
-          >
-            Entra
-          </button>
+          <input
+            id="code"
+            placeholder="Codice di 6 caratteri"
+            aria-label="Codice stanza"
+            maxlength="6"
+          /><button id="join">Entra</button>
         </div>
         <button id="install" hidden>Installa sul telefono</button>
         <details id="help">

@@ -102,6 +102,10 @@ function send(r) {
         done: x.done,
       })),
       phase: r.phase,
+      startsAt: r.startsAt,
+      first: r.first,
+      skipped: r.skipped,
+      skips: r.skips || [],
       games: r.games || 0,
       highlights: r.highlights || [],
       settings: r.settings,
@@ -133,16 +137,37 @@ function review(r) {
   r.deadline = 0;
   send(r);
 }
-function start(r) {
-  r.round++;
+function start(r, skip = false) {
+  if (!skip) r.round++;
+  Object.assign(r, {
+    first: null,
+    skips: [],
+    skipped: skip,
+    letter: null,
+    phase: "draw",
+    startsAt: Date.now() + 3000,
+  });
+  for (const player of r.players) {
+    player.answers = [];
+    player.done = false;
+  }
+  schedule(r);
+  send(r);
+}
+function schedule(r) {
+  clearTimeout(r.timer);
+  r.timer = setTimeout(() => reveal(r), Math.max(0, r.startsAt - Date.now()));
+}
+function reveal(r) {
   r.phase = "play";
   r.votes = {};
   r.results = [];
   r.deadline = 0;
+  const last = r.used.at(-1);
   let letters = [..."ABCDEFGHILMNOPQRSTUVZ"].filter((x) => !r.used.includes(x));
   if (!letters.length) {
     r.used = [];
-    letters = [..."ABCDEFGHILMNOPQRSTUVZ"];
+    letters = [..."ABCDEFGHILMNOPQRSTUVZ"].filter((x) => x !== last);
   }
   r.letter = letters[crypto.randomInt(letters.length)];
   r.used.push(r.letter);
@@ -344,6 +369,15 @@ io.on("connection", (s) => {
       start(r);
     else error("Servono almeno due giocatori connessi");
   });
+  s.on("skip", (letter) => {
+    if (r?.phase !== "play" || r.letter !== letter || r.deadline || r.skipped)
+      return;
+    const votes = (r.skips ||= []);
+    if (votes.includes(p.id)) votes.splice(votes.indexOf(p.id), 1);
+    else votes.push(p.id);
+    if (votes.length > r.players.length / 2) start(r, true);
+    else send(r);
+  });
   s.on("answer", (d) => {
     if (!d || typeof d !== "object") return;
     if (
@@ -372,6 +406,7 @@ io.on("connection", (s) => {
         return;
       p.answers = submission.answers.map((a) => a.slice(0, 120));
     }
+    if (!r.deadline) r.first = p.name;
     p.done = true;
     if (r.players.every((x) => x.done)) return review(r);
     if (!r.deadline) {
@@ -412,6 +447,7 @@ module.exports = { server, io };
 async function boot() {
   for (const r of await storage.load()) {
     rooms.set(r.code, r);
+    if (r.phase === "draw") schedule(r);
     if (r.phase === "play" && r.deadline)
       r.timer = setTimeout(
         () => review(r),
